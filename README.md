@@ -9,6 +9,19 @@ A client-side minimap for the Steam game **Icarus**, built as a [UE4SS](https://
 
 It only reads game state. It does not change any game file or save data.
 
+## Performance and lag
+
+Icarus can lag on its own, so this mod is built to stay out of the way:
+
+- **Client-side only.** It runs on your PC and sends nothing to the server or other players. It can't add server lag or network traffic, and a dedicated server needs nothing installed.
+- **No full-object scans during play.** Scanning every object in the game is what usually causes hitches in UE4SS mods. This mod does one scan per map load to find existing buildings and tames. After that the game tells it when new ones appear, and it looks them up by name.
+- **Building outlines are cached.** They are only recalculated when floors are placed or removed (after building pauses for 2 seconds) or when you move 200 m. Never per frame.
+- **Light per-frame work.** Each frame it reads your position and moves a few widgets. The map uses the game's own textures, which are already loaded, so no images are read from disk.
+- **Read-only.** It never changes game state or save data.
+- **Optional extras can be turned off.** F8 turns the map off. If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
+
+These points describe how the code works. The mod hasn't been benchmarked yet, so there are no measured FPS numbers.
+
 ## Controls
 
 | Key | Action |
