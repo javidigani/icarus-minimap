@@ -4,10 +4,6 @@
 -- It only reads game state. It changes nothing in the game.
 -- F8 cycles: map on -> player names -> animal names too -> map off. F7 cycles the zoom.
 
--- The minimap unlocks once your character reaches this level (vanilla game level,
--- so the server and other players need nothing extra). Set to 0 to disable the gate.
-local MIN_LEVEL = 10
-
 -- Set to false to stop writing position.json (only the browser viewer needs it).
 local WRITE_VIEWER_FILE = true
 local VIEWER_INTERVAL_MS = 200
@@ -82,45 +78,6 @@ local function localController()
     end
     return nil
 end
-
--- Icarus keeps the character's level in its actor state object (UActorState.Level,
--- next to TotalExperience). Try the direct property first, then search by owner.
--- Only the level number is remembered between frames, never the object.
-local lastLevel, lastLevelPawn = nil, nil
-local lastLevelSearch = -100
-local function readLevel(st)
-    local ok, l = pcall(function() return st.Level end)
-    if ok and type(l) == "number" then return math.floor(l) end
-    return nil
-end
-local function playerLevel(pawn)
-    local me = pawn:GetAddress()
-    if lastLevelPawn ~= me then lastLevel, lastLevelPawn = nil, me end
-    local ok, st = pcall(function() return pawn.ActorState end)
-    if ok and valid(st) then
-        local l = readLevel(st)
-        if l then lastLevel = l; return l end
-    end
-    -- Searching every actor state is slow, so only retry every few seconds.
-    if os.time() - lastLevelSearch < 5 then return lastLevel end
-    lastLevelSearch = os.time()
-    local all = FindAllOf("ActorState")
-    for _, st in ipairs(all or {}) do
-        if valid(st) then
-            local okO, owner = pcall(function() return st:GetOuter() end)
-            if not (okO and valid(owner) and owner:GetAddress() == me) then
-                okO, owner = pcall(function() return st:GetOwner() end)
-            end
-            if okO and valid(owner) and owner:GetAddress() == me then
-                local l = readLevel(st)
-                if l then lastLevel = l; return l end
-            end
-        end
-    end
-    return lastLevel
-end
-
-local lastLoggedLevel = -1
 
 -- Tamed animals (mounts, pets and livestock are all IcarusMountCharacter actors).
 -- Tracked by name (tracker.lua), so there's no per-frame scan of every object and no
@@ -229,24 +186,15 @@ local function gather()
     local pc = localController()
     if not valid(pc) then return nil end
     local world = pc:GetWorld()
-    local info = { pc = pc, enabled = mode > 0, playerNames = mode >= 2, tameNames = mode >= 3, minLevel = MIN_LEVEL }
+    local info = { pc = pc, enabled = mode > 0, playerNames = mode >= 2, tameNames = mode >= 3 }
     info.world = valid(world) and world:GetAddress() or nil
     info.map = valid(world) and world:GetFName():ToString() or "unknown"
     local pawn = pc.Pawn
     if not valid(pawn) then info.noPawn = true; return info end
 
-    info.level = playerLevel(pawn)
-    if info.level ~= lastLoggedLevel then
-        lastLoggedLevel = info.level
-        log("character level: " .. tostring(info.level))
-    end
-    info.locked = MIN_LEVEL > 0 and info.level ~= nil and info.level < MIN_LEVEL
-
     -- Menus, inventory and other windows show the mouse cursor.
     local okM, cursor = pcall(function() return pc.bShowMouseCursor end)
     info.menuOpen = okM and cursor == true
-
-    if info.locked then return info end
 
     local loc = pawn:K2_GetActorLocation()
     local rot = pc:GetControlRotation()
@@ -322,10 +270,6 @@ local function toJson(info)
     if not info.enabled or info.noPawn then
         return string.format('{"seq":%d,"time":%d,"hidden":true}', seq, os.time())
     end
-    if info.locked then
-        return string.format('{"seq":%d,"time":%d,"map":"%s","locked":true,"level":%d,"minLevel":%d}',
-            seq, os.time(), esc(info.map), info.level, MIN_LEVEL)
-    end
     local others = {}
     for _, o in ipairs(info.others) do
         others[#others + 1] = string.format('{"name":"%s","x":%s,"y":%s,"z":%s,"yaw":%s,"color":"%s"}',
@@ -335,8 +279,8 @@ local function toJson(info)
     for _, t in ipairs(info.tames or {}) do
         tl[#tl + 1] = string.format('{"name":"%s","x":%s,"y":%s,"z":%s}', esc(t.name), f1(t.x), f1(t.y), f1(t.z))
     end
-    return string.format('{"seq":%d,"time":%d,"map":"%s","locked":false,"level":%s,"minLevel":%d,"x":%s,"y":%s,"z":%s,"yaw":%s,"color":"%s","others":[%s],"tames":[%s]}',
-        seq, os.time(), esc(info.map), info.level and tostring(info.level) or "null", MIN_LEVEL,
+    return string.format('{"seq":%d,"time":%d,"map":"%s","x":%s,"y":%s,"z":%s,"yaw":%s,"color":"%s","others":[%s],"tames":[%s]}',
+        seq, os.time(), esc(info.map),
         f1(info.x), f1(info.y), f1(info.z), f1(info.yaw), hex(info.color), table.concat(others, ","), table.concat(tl, ","))
 end
 

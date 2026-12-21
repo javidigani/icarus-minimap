@@ -5,7 +5,6 @@ A client-side minimap for the Steam game **Icarus**, built as a [UE4SS](https://
 - Draws a small minimap in the top-left corner of the screen, using the game's own map textures (no images shipped).
 - Shows your facing, teammates, your tames and nearby buildings.
 - Hides itself while a menu is open.
-- Unlocks at character level 10 (vanilla level, so servers and other players need nothing). Change `MIN_LEVEL` in `Scripts/main.lua`, or set it to 0 to turn the gate off.
 - Optional browser viewer for a second screen.
 
 It only reads game state. It does not change any game file or save data.
@@ -27,7 +26,7 @@ It only reads game state. It does not change any game file or save data.
 3. Copy the `IcarusMinimapBridge` folder from this repository into
    `...\Win64\ue4ss\Mods\`, so you end up with `...\Win64\ue4ss\Mods\IcarusMinimapBridge\Scripts\main.lua`.
    The `enabled.txt` file inside it turns the mod on.
-4. Start Icarus and load into a prospect. The minimap appears top-left once you are level 10 or higher.
+4. Start Icarus and load into a prospect. The minimap appears top-left.
 
 ### Optional: second-screen browser viewer
 
@@ -48,7 +47,7 @@ Look in `...\Win64\ue4ss\UE4SS.log` for lines starting with `[IcarusMinimapBridg
 
 | Path | What it does |
 | --- | --- |
-| `Scripts/main.lua` | Entry point: level gate, key binds, viewer file |
+| `Scripts/main.lua` | Entry point: reads game state, key binds, viewer file |
 | `Scripts/overlay.lua` | Builds and draws the in-game minimap widget |
 | `Scripts/mapdata.lua` | Map bounds and texture paths per map |
 | `Scripts/tracker.lua`, `Scripts/buildings.lua` | Building outlines |

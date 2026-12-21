@@ -363,7 +363,7 @@ function Overlay.update(info)
     if ui and (not valid(ui.widget) or not ui.widget:IsInViewport()) then ui, uiMap = nil, nil end
 
     local m = MapData[info.map]
-    local show = info.enabled and not info.popup and not info.noPawn and not info.locked and not info.menuOpen and m ~= nil and info.x ~= nil
+    local show = info.enabled and not info.popup and not info.noPawn and not info.menuOpen and m ~= nil and info.x ~= nil
     if not show then
         if ui then setVisible(ui, false) end
         if m == nil then warnOnce("map" .. tostring(info.map), "no map data for " .. tostring(info.map)) end

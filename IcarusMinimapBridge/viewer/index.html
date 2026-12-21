@@ -19,7 +19,7 @@
 <canvas id="c"></canvas>
 <div id="hud">
   <div id="status" class="bad">Waiting for the game…</div>
-  <div>Map: <b id="map">–</b> · Level: <b id="lvl">–</b></div>
+  <div>Map: <b id="map">–</b></div>
   <div>Position: <b id="pos">–</b></div>
   <div>Grid: <b id="tile">–</b> · Heading: <b id="hdg">–</b></div>
   <div id="others" style="white-space:pre-line"></div>
@@ -74,7 +74,7 @@ async function poll() {
     const r = await fetch('/position.json', { cache: 'no-store' });
     if (r.ok) {
       const p = await r.json();
-      if (typeof p.seq === 'number' && p.seq !== lastSeq && (p.locked || p.hidden)) {
+      if (typeof p.seq === 'number' && p.seq !== lastSeq && p.hidden) {
         lastSeq = p.seq; lastSeqAt = performance.now(); locked = p; pos = null; trail = [];
       } else if (typeof p.seq === 'number' && p.seq !== lastSeq) {
         locked = null;
@@ -121,9 +121,9 @@ function draw() {
   if (locked) {
     ctx.fillStyle = '#d8dee9'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `${20 * dpr}px system-ui`;
-    ctx.fillText(locked.hidden ? 'Minimap off' : 'Minimap locked', W / 2, H / 2 - 16 * dpr);
+    ctx.fillText('Minimap off', W / 2, H / 2 - 16 * dpr);
     ctx.font = `${14 * dpr}px system-ui`; ctx.fillStyle = '#9aa4b2';
-    ctx.fillText(locked.hidden ? 'Press F8 in game to turn it back on.' : `Reach level ${locked.minLevel} to unlock it (you are level ${locked.level}).`, W / 2, H / 2 + 14 * dpr);
+    ctx.fillText('Press F8 in game to turn it back on.', W / 2, H / 2 + 14 * dpr);
     updateHud(null); requestAnimationFrame(draw); return;
   }
   const w = pos && WORLDS[pos.map];
@@ -193,13 +193,12 @@ function draw() {
 
 function updateHud(w) {
   const fresh = (pos || locked) && performance.now() - lastSeqAt < 3000;
-  $('status').textContent = locked ? (locked.hidden ? 'Off (F8)' : `Locked until level ${locked.minLevel}`) : !pos ? 'Waiting for the game…' : fresh ? 'Live' : 'No updates (paused, in a menu, or game closed)';
+  $('status').textContent = locked ? 'Off (F8)' : !pos ? 'Waiting for the game…' : fresh ? 'Live' : 'No updates (paused, in a menu, or game closed)';
   $('status').className = fresh && !locked ? 'ok' : 'bad';
   if (!pos) return;
   $('map').textContent = w ? `${w.label} (${pos.map})` : pos.map;
   $('pos').textContent = `${(pos.x / 100).toFixed(0)} m, ${(pos.y / 100).toFixed(0)} m, alt ${(pos.z / 100).toFixed(0)} m`;
   $('tile').textContent = w ? cellName(Math.floor((pos.x - w.minX) / CELL), Math.floor((pos.y - w.minY) / CELL)) : '–';
-  $('lvl').textContent = pos.level == null ? '?' : pos.level;
   $('hdg').textContent = `${((pos.yaw % 360) + 360) % 360 | 0}°`;
   $('others').textContent = (pos.others || []).map(o => `${o.name}: ${distM(o)} m away`).join('\n');
 }
