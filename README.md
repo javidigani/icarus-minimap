@@ -43,6 +43,31 @@ No mod manager is needed (no Vortex, no Icarus Mod Manager). You only copy UE4SS
    The `enabled.txt` file inside it turns the mod on.
 4. Start Icarus and load into a prospect. The minimap appears top-left.
 
+### Install with an AI agent
+
+If you use an AI coding agent that can work with files on your PC (for example Claude Code), paste this prompt into it:
+
+```text
+Install the Icarus minimap mod from https://github.com/javidigani/icarus-minimap on this
+Windows PC, following the Install steps in its README.
+
+1. Find my Icarus install through Steam (check every Steam library folder listed in
+   steamapps\libraryfolders.vdf). The target folder is
+   <library>\steamapps\common\Icarus\Icarus\Binaries\Win64.
+2. If UE4SS is not already there (no dwmapi.dll and ue4ss folder in Win64), download the
+   stable UE4SS v4.0.0 zip (UE4SS_v4.0.0.zip, not the zDEV one) from
+   https://github.com/UE4SS-RE/RE-UE4SS/releases and extract dwmapi.dll and the ue4ss
+   folder into Win64.
+3. Copy the IcarusMinimapBridge folder from the repository into Win64\ue4ss\Mods\, keeping
+   its enabled.txt file.
+4. Only add new files. Don't change, move or delete any existing game file, and don't
+   touch my save data.
+5. Before each step, tell me what you will download or copy and where, and wait for my OK.
+   At the end, list every file you added so I can remove them later.
+```
+
+Then start Icarus and load into a prospect. Check the agent's steps before you approve them, as you would with any download.
+
 ### Optional: second-screen browser viewer
 
 Run `IcarusMinimapBridge\viewer\start-viewer.cmd` while in game. It starts a tiny localhost-only
