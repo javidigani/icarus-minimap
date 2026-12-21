@@ -18,6 +18,8 @@ It only reads game state. It does not change any game file or save data.
 
 ## Install
 
+No mod manager is needed (no Vortex, no Icarus Mod Manager). You only copy UE4SS and this mod folder into the game's `Win64` folder by hand.
+
 1. Download the **stable UE4SS v4.0.0** release (the `UE4SS_v4.0.0` zip, not the `zDEV` one) from
    https://github.com/UE4SS-RE/RE-UE4SS/releases
 2. Extract `dwmapi.dll` and the `ue4ss` folder into
