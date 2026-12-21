@@ -94,8 +94,6 @@ Icarus can lag on its own, so this mod is built to stay out of the way:
 - **Read-only.** It never changes game state or save data.
 - **Optional extras can be turned off.** F8 turns the map off. If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
 
-These points describe how the code works. The mod hasn't been benchmarked yet, so there are no measured FPS numbers.
-
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
