@@ -83,10 +83,6 @@ Look in `...\Win64\ue4ss\UE4SS.log` for lines starting with `[IcarusMinimapBridg
 
 Tested with Icarus 3.1.1 and UE4SS v4.0.0.
 
-## License
-
-Apache License 2.0, see [LICENSE](LICENSE).
-
 ## How does this mod control performance impact and lag?
 
 Icarus can lag on its own, so this mod is built to stay out of the way:
@@ -99,3 +95,7 @@ Icarus can lag on its own, so this mod is built to stay out of the way:
 - **Optional extras can be turned off.** F8 turns the map off. If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
 
 These points describe how the code works. The mod hasn't been benchmarked yet, so there are no measured FPS numbers.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).
