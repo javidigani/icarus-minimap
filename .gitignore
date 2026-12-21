@@ -1,0 +1,11 @@
+# Runtime output written by the mod (contains player and pet names)
+IcarusMinimapBridge/position.json
+IcarusMinimapBridge/position.json.tmp
+# Map images are extracted game assets; never commit them
+IcarusMinimapBridge/viewer/maps/*.jpg
+IcarusMinimapBridge/viewer/maps/*.png
+IcarusMinimapBridge/viewer/maps/*.webp
+# UE4SS itself is installed separately
+dwmapi.dll
+ue4ss/
+*.log
