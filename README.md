@@ -9,47 +9,13 @@ A client-side minimap for the Steam game **Icarus**, built as a [UE4SS](https://
 
 It only reads game state. It does not change any game file or save data.
 
-## Performance and lag
-
-Icarus can lag on its own, so this mod is built to stay out of the way:
-
-- **Client-side only.** It runs on your PC and sends nothing to the server or other players. It can't add server lag or network traffic, and a dedicated server needs nothing installed.
-- **No full-object scans during play.** Scanning every object in the game is what usually causes hitches in UE4SS mods. This mod does one scan per map load to find existing buildings and tames. After that the game tells it when new ones appear, and it looks them up by name.
-- **Building outlines are cached.** They are only recalculated when floors are placed or removed (after building pauses for 2 seconds) or when you move 200 m. Never per frame.
-- **Light per-frame work.** Each frame it reads your position and moves a few widgets. The map uses the game's own textures, which are already loaded, so no images are read from disk.
-- **Read-only.** It never changes game state or save data.
-- **Optional extras can be turned off.** F8 turns the map off. If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
-
-These points describe how the code works. The mod hasn't been benchmarked yet, so there are no measured FPS numbers.
-
-## Controls
-
-| Key | Action |
-| --- | --- |
-| F8 | Cycle: map on, player names, animal names too, map off |
-| F7 | Cycle zoom (300 m, 600 m, 1200 m) |
-
-## Install
-
-No mod manager is needed (no Vortex, no Icarus Mod Manager). You only copy UE4SS and this mod folder into the game's `Win64` folder by hand.
-
-1. Download the **stable UE4SS v4.0.0** release (the `UE4SS_v4.0.0` zip, not the `zDEV` one) from
-   https://github.com/UE4SS-RE/RE-UE4SS/releases
-2. Extract `dwmapi.dll` and the `ue4ss` folder into
-   `<Steam library>\steamapps\common\Icarus\Icarus\Binaries\Win64`.
-   These are new files; no existing game file is changed.
-3. Copy the `IcarusMinimapBridge` folder from this repository into
-   `...\Win64\ue4ss\Mods\`, so you end up with `...\Win64\ue4ss\Mods\IcarusMinimapBridge\Scripts\main.lua`.
-   The `enabled.txt` file inside it turns the mod on.
-4. Start Icarus and load into a prospect. The minimap appears top-left.
-
-### Install with an AI agent
+## Install with an AI agent
 
 If you use an AI coding agent that can work with files on your PC (for example Claude Code), paste this prompt into it:
 
 ```text
 Install the Icarus minimap mod from https://github.com/javidigani/icarus-minimap on this
-Windows PC, following the Install steps in its README.
+Windows PC, following the "Manual install" steps in its README.
 
 1. Find my Icarus install through Steam (check every Steam library folder listed in
    steamapps\libraryfolders.vdf). The target folder is
@@ -68,12 +34,33 @@ Windows PC, following the Install steps in its README.
 
 Then start Icarus and load into a prospect. Check the agent's steps before you approve them, as you would with any download.
 
+## Manual install
+
+No mod manager is needed (no Vortex, no Icarus Mod Manager). You only copy UE4SS and this mod folder into the game's `Win64` folder by hand.
+
+1. Download the **stable UE4SS v4.0.0** release (the `UE4SS_v4.0.0` zip, not the `zDEV` one) from
+   https://github.com/UE4SS-RE/RE-UE4SS/releases
+2. Extract `dwmapi.dll` and the `ue4ss` folder into
+   `<Steam library>\steamapps\common\Icarus\Icarus\Binaries\Win64`.
+   These are new files; no existing game file is changed.
+3. Copy the `IcarusMinimapBridge` folder from this repository into
+   `...\Win64\ue4ss\Mods\`, so you end up with `...\Win64\ue4ss\Mods\IcarusMinimapBridge\Scripts\main.lua`.
+   The `enabled.txt` file inside it turns the mod on.
+4. Start Icarus and load into a prospect. The minimap appears top-left.
+
 ### Optional: second-screen browser viewer
 
 Run `IcarusMinimapBridge\viewer\start-viewer.cmd` while in game. It starts a tiny localhost-only
 web server and opens http://localhost:8765/. For terrain in the viewer, put full-map images in
 `viewer\maps\` (see the note there). To stop the mod writing `position.json`, set
 `WRITE_VIEWER_FILE = false` in `Scripts/main.lua`.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| F8 | Cycle: map on, player names, animal names too, map off |
+| F7 | Cycle zoom (300 m, 600 m, 1200 m) |
 
 ## Uninstall
 
@@ -99,3 +86,16 @@ Tested with Icarus 3.1.1 and UE4SS v4.0.0.
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
+
+## How does this mod control performance impact and lag?
+
+Icarus can lag on its own, so this mod is built to stay out of the way:
+
+- **Client-side only.** It runs on your PC and sends nothing to the server or other players. It can't add server lag or network traffic, and a dedicated server needs nothing installed.
+- **No full-object scans during play.** Scanning every object in the game is what usually causes hitches in UE4SS mods. This mod does one scan per map load to find existing buildings and tames. After that the game tells it when new ones appear, and it looks them up by name.
+- **Building outlines are cached.** They are only recalculated when floors are placed or removed (after building pauses for 2 seconds) or when you move 200 m. Never per frame.
+- **Light per-frame work.** Each frame it reads your position and moves a few widgets. The map uses the game's own textures, which are already loaded, so no images are read from disk.
+- **Read-only.** It never changes game state or save data.
+- **Optional extras can be turned off.** F8 turns the map off. If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
+
+These points describe how the code works. The mod hasn't been benchmarked yet, so there are no measured FPS numbers.
