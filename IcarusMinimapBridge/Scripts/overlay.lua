@@ -27,6 +27,7 @@ local ICON_ANGLE_OFFSET = 90
 local VIS_VISIBLE, VIS_COLLAPSED, VIS_HIT_TEST_INVISIBLE = 0, 1, 3
 
 local Identity = require("identity")
+local Infra = require("infrastructure")
 
 local function valid(o) return o ~= nil and o.IsValid ~= nil and o:IsValid() end
 
@@ -131,6 +132,7 @@ local function buildTiles(c, u, mapName)
     end
     u.others, u.tames, u.waypoints = {}, {}, {}
     u.zSet = nil
+    Infra.reset(u)
     if u.bld then
         for _, l in ipairs(u.bld.lines) do pcall(function() l.img:RemoveFromParent() end) end
         pcall(function() u.bld.layer:RemoveFromParent() end)
@@ -424,6 +426,11 @@ function Overlay.update(info)
     if bl then
         bl.slot:SetPosition({ X = (info.buildings.ox - info.x) * k + half, Y = (info.buildings.oy - info.y) * k + half })
     end
+
+    -- Drills, generators, pumps and beacons. A problem there must not stop the rest.
+    local okI, errI = pcall(Infra.draw, ui,
+        { c = c, addImage = addImage, place = place, loadTexture = loadTexture, zorder = zorder }, info, k, size)
+    if not okI then warnOnce("infra", "infrastructure icons failed: " .. tostring(errI)) end
 
     -- Tamed animals inside the view, with their names.
     local ts = math.max(5, math.floor(ui.markerSize * 0.55))
