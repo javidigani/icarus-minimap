@@ -4,6 +4,7 @@ A client-side minimap for the Steam game **Icarus**, built as a [UE4SS](https://
 
 - Draws a small minimap in the top-left corner of the screen, using the game's own map textures (no images shipped).
 - Shows your facing, teammates, your tames and nearby buildings.
+- Marks nearby drills, generators, pumps and beacons with small icons (optional, F5 turns them on or off).
 - Hides itself while a menu is open.
 - Optional browser viewer for a second screen.
 
@@ -61,6 +62,7 @@ web server and opens http://localhost:8765/. For terrain in the viewer, put full
 | --- | --- |
 | F8 | Cycle: map on, player names, animal names too, map off |
 | F7 | Cycle zoom (300 m, 600 m, 1200 m) |
+| F5 | Infrastructure icons on or off |
 
 ## Uninstall
 
@@ -78,6 +80,7 @@ Look in `...\Win64\ue4ss\UE4SS.log` for lines starting with `[IcarusMinimapBridg
 | `Scripts/overlay.lua` | Builds and draws the in-game minimap widget |
 | `Scripts/mapdata.lua` | Map bounds and texture paths per map |
 | `Scripts/tracker.lua`, `Scripts/buildings.lua` | Building outlines |
+| `Scripts/infrastructure.lua` | Drill, generator, pump and beacon icons |
 | `Scripts/identity.lua` | Player and tame names and colours |
 | `viewer/` | Optional browser viewer |
 
@@ -90,9 +93,10 @@ Icarus can lag on its own, so this mod is built to stay out of the way:
 - **Client-side only.** It runs on your PC and sends nothing to the server or other players. It can't add server lag or network traffic, and a dedicated server needs nothing installed.
 - **No full-object scans during play.** Scanning every object in the game is what usually causes hitches in UE4SS mods. This mod does one scan per map load to find existing buildings and tames. After that the game tells it when new ones appear, and it looks them up by name.
 - **Building outlines are cached.** They are only recalculated when floors are placed or removed (after building pauses for 2 seconds) or when you move 200 m. Never per frame.
+- **Infrastructure is read every 2 seconds.** Positions and on/off states of nearby machines are re-read on that timer, not per frame. Machines of the same kind that would overlap share one icon, and an icon fades when everything it stands for is stopped.
 - **Light per-frame work.** Each frame it reads your position and moves a few widgets. The map uses the game's own textures, which are already loaded, so no images are read from disk.
 - **Read-only.** It never changes game state or save data.
-- **Optional extras can be turned off.** F8 turns the map off. If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
+- **Optional extras can be turned off.** F8 turns the map off and F5 turns the infrastructure icons off. To start with those icons off, set `SHOW_INFRASTRUCTURE = false` in `Scripts/main.lua`. If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
 
 ## License
 

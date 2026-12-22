@@ -3,10 +3,14 @@
 -- * Also writes your position to position.json for the optional browser viewer.
 -- It only reads game state. It changes nothing in the game.
 -- F8 cycles: map on -> player names -> animal names too -> map off. F7 cycles the zoom.
+-- F5 turns the infrastructure icons (drills, generators, pumps, beacons) on and off.
 
 -- Set to false to stop writing position.json (only the browser viewer needs it).
 local WRITE_VIEWER_FILE = true
 local VIEWER_INTERVAL_MS = 200
+
+-- Set to false to start with the infrastructure icons off (F5 still turns them on).
+local SHOW_INFRASTRUCTURE = true
 
 local Overlay = require("overlay")
 local Identity = require("identity")
@@ -84,8 +88,11 @@ end
 -- actor kept between frames.
 local Tracker = require("tracker")
 local Buildings = require("buildings")
+local Infra = require("infrastructure")
 Tracker.log = log
 Buildings.log = log
+Infra.log = log
+Infra.enabled = SHOW_INFRASTRUCTURE
 Tracker.add("tames", "/Script/Icarus.IcarusMountCharacter", "IcarusMountCharacter")
 -- The achievement (accolade) popup, so the minimap can step aside while it shows.
 local POPUP_CLASS = "UMG_AccoladePopup_C"
@@ -211,6 +218,9 @@ local function gather()
         local okB, b = pcall(Buildings.get, info.world, info.x, info.y)
         if okB then info.buildings = b
         elseif not loggedTame["!bld"] then loggedTame["!bld"] = true; log("building outlines failed: " .. tostring(b)) end
+        local okI, inf = pcall(Infra.get, info.world, info.x, info.y)
+        if okI then info.infra = inf
+        elseif not loggedTame["!infra"] then loggedTame["!infra"] = true; log("infrastructure failed: " .. tostring(inf)) end
     end
 
     info.others = {}
@@ -333,5 +343,7 @@ end)
 RegisterKeyBind(Key.F7, function()
     ExecuteInGameThread(function() Overlay.cycleZoom() end)
 end)
+
+RegisterKeyBind(Key.F5, Infra.toggle)
 
 log("loaded (overlay + viewer file at " .. OUT .. ")")
