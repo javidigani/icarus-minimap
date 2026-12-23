@@ -65,7 +65,7 @@ web server and opens http://localhost:8765/. For terrain in the viewer, put full
 | F8 | Open or close the settings window |
 | F7 | Cycle zoom (300 m, 600 m, 1200 m) |
 
-In the settings window, click a checkbox or press its number:
+In the settings window, click a row or press its number:
 
 | Number | Option | At first |
 | --- | --- | --- |
@@ -99,6 +99,7 @@ Look in `...\Win64\ue4ss\UE4SS.log` for lines starting with `[IcarusMinimapBridg
 | `Scripts/infrastructure.lua` | Drill, generator, pump and beacon icons |
 | `Scripts/compass.lua`, `Scripts/compass_labels.lua` | Distances on the compass |
 | `Scripts/settings.lua`, `Scripts/window.lua` | Saved options and the settings window |
+| `Scripts/fonts.lua` | Finds the game's own fonts for the settings window |
 | `Scripts/identity.lua` | Player and tame names and colours |
 | `viewer/` | Optional browser viewer |
 

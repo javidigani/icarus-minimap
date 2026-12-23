@@ -30,6 +30,7 @@ Overlay.log = log
 Identity.log = log
 Settings.log = log
 Window.log = log
+require("fonts").log = log
 Compass.log = log
 Settings.load(modDir() .. "\\settings.txt")
 

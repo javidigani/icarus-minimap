@@ -1,9 +1,11 @@
 -- The settings window: a small panel with checkboxes, built at runtime from plain UMG
--- widgets. While it is open the mouse belongs to the window, through the same calls the
+-- widgets in the style of the game's own panels. While it is open the mouse belongs to the window, through the same calls the
 -- game uses for its own menus (PushUIInput and PopUIInput), so clicks don't reach the game.
 -- Every option also has a number key, which works while the window is open.
 
 local Settings = require("settings")
+local Fonts = require("fonts")
+local Identity = require("identity")
 
 local Window = { log = function(_) end }
 
@@ -16,12 +18,24 @@ local ROWS = {
 }
 Window.KEY_COUNT = #ROWS + 1   -- number keys in use; the last one changes the zoom
 
-local FONT_SIZE, TITLE_SIZE, HINT_SIZE = 14, 18, 10
+local FONT_SIZE, TITLE_SIZE, SMALL_SIZE = 14, 16, 11
+local BOX_SIZE = 20             -- the square of a checkbox, in widget units
 local Z_IN_VIEWPORT = 50
-local VIS_VISIBLE = 0
 local LOCK_NONE = 0             -- EMouseLockMode::DoNotLock
-local WHITE = { R = 1, G = 1, B = 1, A = 1 }
-local GREY = { R = 0.55, G = 0.55, B = 0.55, A = 1 }
+
+local function color(r, g, b, a)
+    local c = Identity.linear(r, g, b)
+    c.A = a or 1
+    return c
+end
+-- The amber, near-black and cream of the game's own panels.
+local AMBER, INK = color(252, 184, 38), color(20, 18, 14)
+local BACK, ROW, ROW_HOVER = color(20, 20, 20, 0.94), color(48, 48, 46), color(74, 74, 68)
+local CREAM, MUTED = color(222, 224, 190), color(150, 150, 130)
+
+local VIS_VISIBLE, VIS_HIDDEN, VIS_HIT_TEST_INVISIBLE = 0, 2, 3
+local CENTER = 2                -- EVerticalAlignment and EHorizontalAlignment
+local FILL = { Value = 1, SizeRule = 1 }
 
 local function valid(o) return o ~= nil and o.IsValid ~= nil and o:IsValid() end
 
@@ -44,22 +58,88 @@ local function construct(class, outer)
     return StaticConstructObject(cls, outer, FName("IcarusMinimapSettings_" .. class .. "_" .. count))
 end
 
-local function label(tree, str, size, color)
+local function pad(l, t, r, b) return { Left = l, Top = t, Right = r, Bottom = b } end
+
+local function setColor(tb, c) tb:SetColorAndOpacity({ SpecifiedColor = c, ColorUseRule = 0 }) end
+
+local function label(tree, str, use, size, c)
     local tb = construct("TextBlock", tree)
-    tb:SetFont({ FontObject = tb.Font.FontObject, TypefaceFontName = FName("Regular"), Size = size })
-    tb:SetColorAndOpacity({ SpecifiedColor = color, ColorUseRule = 0 })
+    Fonts.apply(tb, use, size)
+    setColor(tb, c)
     tb:SetText(FText(str))
     return tb
 end
 
-local function pad(l, t, r, b) return { Left = l, Top = t, Right = r, Bottom = b } end
+-- A box of one colour around some content.
+local function block(tree, c, padding, content)
+    local b = construct("Border", tree)
+    b:SetBrushColor(c)
+    b:SetPadding(padding)
+    if content then b:AddChild(content) end
+    return b
+end
 
-local function checkbox(tree, str, checked)
+-- Adds a widget to a horizontal box, centred on the line. fill: take the free space.
+local function addTo(line, child, padding, fill)
+    local slot = line:AddChildToHorizontalBox(child)
+    slot:SetVerticalAlignment(CENTER)
+    if padding then slot:SetPadding(padding) end
+    if fill then slot:SetSize(FILL) end
+end
+
+-- Hides the engine's own checkbox pictures and lets the content fill the whole checkbox,
+-- so all of it can be clicked.
+local STYLE_IMAGES = {
+    "UncheckedImage", "UncheckedHoveredImage", "UncheckedPressedImage",
+    "CheckedImage", "CheckedHoveredImage", "CheckedPressedImage",
+}
+local function clearStyle(cb)
+    local ok, err = pcall(function()
+        cb.WidgetStyle.CheckBoxType = 1                                         -- toggle button
+        for _, name in ipairs(STYLE_IMAGES) do cb.WidgetStyle[name].DrawAs = 0 end  -- draw nothing
+        if cb.WidgetStyle.CheckBoxType ~= 1 or cb.WidgetStyle.CheckedImage.DrawAs ~= 0 then
+            error("the change didn't stick")
+        end
+    end)
+    if not ok then Window.log("could not restyle a checkbox: " .. tostring(err)) end
+end
+
+-- A checkbox drawn in the game's style: a dark row with a square that fills with amber.
+-- keyHint: the number key, shown at the right end.
+local function checkbox(tree, str, keyHint)
+    local mark = construct("Image", tree)
+    mark:SetColorAndOpacity(AMBER)
+    local square = construct("SizeBox", tree)
+    square:SetWidthOverride(BOX_SIZE)
+    square:SetHeightOverride(BOX_SIZE)
+    square:AddChild(block(tree, MUTED, pad(2, 2, 2, 2), block(tree, INK, pad(3, 3, 3, 3), mark)))
+    local text = label(tree, str, "body", FONT_SIZE, CREAM)
+
+    local line = construct("HorizontalBox", tree)
+    addTo(line, square)
+    addTo(line, text, pad(12, 0, 24, 0), true)
+    if keyHint then addTo(line, label(tree, keyHint, "body", FONT_SIZE, MUTED)) end
+    local row = block(tree, ROW, pad(12, 7, 14, 7), line)
+
     local cb = construct("CheckBox", tree)
     cb.IsFocusable = false   -- keeps the keyboard focus on the window
-    cb:AddChild(label(tree, "  " .. str, FONT_SIZE, WHITE))
-    cb:SetIsChecked(checked)
-    return cb
+    clearStyle(cb)
+    cb:AddChild(row)
+    return { cb = cb, mark = mark, text = text, row = row }
+end
+
+-- Shows the state of a checkbox: the mark, the text colour and the mouse being over it.
+local function paint(b)
+    if b.painted ~= b.shown then
+        b.painted = b.shown
+        b.mark:SetVisibility(b.shown and VIS_HIT_TEST_INVISIBLE or VIS_HIDDEN)
+        setColor(b.text, b.shown and CREAM or MUTED)
+    end
+    local hovered = b.cb:IsHovered()
+    if b.hovered ~= hovered then
+        b.hovered = hovered
+        b.row:SetBrushColor(hovered and ROW_HOVER or ROW)
+    end
 end
 
 local function build(pc)
@@ -72,46 +152,47 @@ local function build(pc)
     local root = construct("CanvasPanel", tree)
     tree.RootWidget = root
 
-    local panel = construct("Border", tree)
-    panel:SetBrushColor({ R = 0.02, G = 0.03, B = 0.04, A = 0.92 })
-    panel:SetPadding(pad(24, 18, 24, 18))
-    local slot = root:AddChildToCanvas(panel)
-    slot:SetAnchors({ Minimum = { X = 0.5, Y = 0.5 }, Maximum = { X = 0.5, Y = 0.5 } })
-    slot:SetAlignment({ X = 0.5, Y = 0.5 })
-    slot:SetAutoSize(true)
-    local list = construct("VerticalBox", tree)
-    panel:AddChild(list)
-
     local u = { widget = widget, boxes = {} }
-    list:AddChildToVerticalBox(label(tree, "Minimap settings", TITLE_SIZE, WHITE)):SetPadding(pad(0, 0, 0, 10))
+    local function addBox(b, wanted, click)
+        b.wanted, b.click, b.shown = wanted, click, wanted()
+        b.cb:SetIsChecked(b.shown)
+        paint(b)
+        u.boxes[#u.boxes + 1] = b
+        return b.cb
+    end
+
+    local list = construct("VerticalBox", tree)
     for i, row in ipairs(ROWS) do
         local key = row.key
-        local checked = Settings.get(key)
-        local cb = checkbox(tree, i .. ".  " .. row.text, checked)
-        list:AddChildToVerticalBox(cb):SetPadding(pad(0, 5, 0, 5))
-        u.boxes[#u.boxes + 1] = {
-            cb = cb, shown = checked,
-            wanted = function() return Settings.get(key) end,
-            click = function() Settings.toggle(key) end,
-        }
+        local cb = addBox(checkbox(tree, row.text, tostring(i)),
+            function() return Settings.get(key) end, function() Settings.toggle(key) end)
+        list:AddChildToVerticalBox(cb):SetPadding(pad(0, 0, 0, 5))
     end
 
     local zooms = construct("HorizontalBox", tree)
-    list:AddChildToVerticalBox(zooms):SetPadding(pad(0, 5, 0, 5))
-    zooms:AddChildToHorizontalBox(label(tree, Window.KEY_COUNT .. ".  Minimap width:", FONT_SIZE, WHITE))
+    addTo(zooms, label(tree, "Minimap width", "body", FONT_SIZE, CREAM), pad(12, 0, 16, 0), true)
     for _, z in ipairs(Settings.ZOOMS) do
-        local checked = Settings.get("zoom") == z
-        local cb = checkbox(tree, z .. " m", checked)
-        zooms:AddChildToHorizontalBox(cb):SetPadding(pad(16, 0, 0, 0))
-        u.boxes[#u.boxes + 1] = {
-            cb = cb, shown = checked,
-            wanted = function() return Settings.get("zoom") == z end,
-            click = function() Settings.set("zoom", z) end,
-        }
+        local cb = addBox(checkbox(tree, z .. " m"),
+            function() return Settings.get("zoom") == z end, function() Settings.set("zoom", z) end)
+        addTo(zooms, cb, pad(5, 0, 0, 0))
     end
+    addTo(zooms, label(tree, tostring(Window.KEY_COUNT), "body", FONT_SIZE, MUTED), pad(14, 0, 14, 0))
+    list:AddChildToVerticalBox(zooms)
+    local hint = "Click a row or press its number."
+    list:AddChildToVerticalBox(label(tree, hint, "body", SMALL_SIZE, MUTED)):SetPadding(pad(12, 12, 0, 0))
 
-    local hint = string.format("Click a box or press 1 to %d. F8 or Esc closes.", Window.KEY_COUNT)
-    list:AddChildToVerticalBox(label(tree, hint, HINT_SIZE, GREY)):SetPadding(pad(0, 12, 0, 0))
+    local title = construct("HorizontalBox", tree)
+    addTo(title, label(tree, "MINIMAP SETTINGS", "title", TITLE_SIZE, INK), pad(0, 0, 40, 0), true)
+    addTo(title, label(tree, "F8 OR ESC CLOSES", "title", SMALL_SIZE, INK))
+
+    local window = construct("VerticalBox", tree)
+    window:AddChildToVerticalBox(block(tree, AMBER, pad(14, 7, 14, 7), title))
+    window:AddChildToVerticalBox(block(tree, BACK, pad(14, 14, 14, 14), list))
+    local slot = root:AddChildToCanvas(window)
+    slot:SetAnchors({ Minimum = { X = 0.5, Y = 0.5 }, Maximum = { X = 0.5, Y = 0.5 } })
+    slot:SetAlignment({ X = 0.5, Y = 0.5 })
+    slot:SetAutoSize(true)
+
     widget:SetVisibility(VIS_VISIBLE)
     widget:AddToViewport(Z_IN_VIEWPORT)
     return u
@@ -170,6 +251,7 @@ local function applyInput()
     for _, b in ipairs(ui.boxes) do
         local wanted = b.wanted()
         if b.shown ~= wanted then b.shown = wanted; b.cb:SetIsChecked(wanted) end
+        paint(b)
     end
 end
 
