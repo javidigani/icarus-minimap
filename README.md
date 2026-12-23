@@ -76,7 +76,7 @@ In the settings window, click a row or press its number:
 | 5 | Distances on the compass | on |
 | 6 | Minimap width: 300 m, 600 m or 1200 m | 600 m |
 
-F8 or Esc closes the window. Your choices are kept in `settings.txt` in the `IcarusMinimapBridge` folder. Delete that file to go back to the defaults.
+F8 closes the window. Esc closes it too, but may also open the game's own menu. Your choices are kept in `settings.txt` in the `IcarusMinimapBridge` folder. Delete that file to go back to the defaults.
 
 If you used the separate `IcarusCompassDistances` mod before, remove it. This mod now does the same, and with both you get every distance twice.
 

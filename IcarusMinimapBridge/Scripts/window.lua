@@ -46,6 +46,8 @@ local ui = nil
 -- Set by the key binds, which run outside the game thread, and handled in update().
 local wantToggle, wantClose, pressedNumbers = false, false, {}
 function Window.requestToggle() wantToggle = true end
+-- For Esc. The game can react to the same key press and open its own menu, so the window
+-- makes room for that menu instead of staying open behind it.
 function Window.requestClose() if ui then wantClose = true end end
 function Window.requestNumber(n) if ui then pressedNumbers[#pressedNumbers + 1] = n end end
 function Window.isOpen() return ui ~= nil end
@@ -183,7 +185,7 @@ local function build(pc)
 
     local title = construct("HorizontalBox", tree)
     addTo(title, label(tree, "MINIMAP SETTINGS", "title", TITLE_SIZE, INK), pad(0, 0, 40, 0), true)
-    addTo(title, label(tree, "F8 OR ESC CLOSES", "title", SMALL_SIZE, INK))
+    addTo(title, label(tree, "F8 CLOSES", "title", SMALL_SIZE, INK))
 
     local window = construct("VerticalBox", tree)
     window:AddChildToVerticalBox(block(tree, AMBER, pad(14, 7, 14, 7), title))
@@ -216,13 +218,13 @@ local function giveMouseBack(pc, u)
     end
 end
 
-local function close(pc)
+local function close(pc, why)
     local u = ui
     ui = nil
     pcall(function() u.widget:RemoveFromParent() end)
     local ok, err = pcall(giveMouseBack, pc, u)
     if not ok then Window.log("could not give the mouse back: " .. tostring(err)) end
-    Window.log("settings window closed, mouse cursor " .. (pc.bShowMouseCursor and "still showing" or "hidden"))
+    Window.log("settings window closed (" .. why .. "), mouse cursor " .. (pc.bShowMouseCursor and "still showing" or "hidden"))
 end
 
 local function open(pc, world)
@@ -263,18 +265,18 @@ function Window.update(pc, world, playing)
     if ui and (not pc or ui.world ~= world or ui.pc ~= pc:GetAddress()) then ui = nil end
     if pc then
         if ui and (toggle or shut or not playing) then
-            close(pc)
+            close(pc, toggle and "F8" or shut and "Esc" or "no character")
         elseif ui then
             local ok, err = pcall(applyInput)
             if not ok then
                 Window.log("settings window failed: " .. tostring(err))
-                close(pc)
+                close(pc, "error")
             end
         elseif toggle and playing then
             local ok, err = pcall(open, pc, world)
             if not ok then
                 Window.log("could not open the settings window: " .. tostring(err))
-                if ui then close(pc) end
+                if ui then close(pc, "error") end
             end
         end
     end
