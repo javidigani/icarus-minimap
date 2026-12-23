@@ -30,7 +30,7 @@ local function queryColor(ps)
     if not ok or type(index) ~= "number" then
         ok, index = pcall(function() return ps.PlayerIdentityVisual end)
     end
-    if not ok or type(index) ~= "number" then return nil, "no identity number: " .. tostring(index) end
+    if not ok or type(index) ~= "number" then return nil, "no identity number" end
     if index < 0 then return nil, "identity not set yet" end
 
     local okC, r, g, b = pcall(function()
