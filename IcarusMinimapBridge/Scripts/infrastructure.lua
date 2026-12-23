@@ -70,11 +70,6 @@ local function logOnce(msg)
     if not logged[msg] then logged[msg] = true; Infra.log(msg) end
 end
 
-function Infra.toggle()
-    Infra.enabled = not Infra.enabled
-    Infra.log("infrastructure icons " .. (Infra.enabled and "ON" or "OFF"))
-end
-
 local function readOne(obj, px, py)
     if obj:IsActorBeingDestroyed() then return nil end
     local cls = obj:GetClass():GetFName():ToString()

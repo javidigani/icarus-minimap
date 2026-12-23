@@ -1,6 +1,8 @@
 # Runtime output written by the mod (contains player and pet names)
 IcarusMinimapBridge/position.json
 IcarusMinimapBridge/position.json.tmp
+# Your choices in the settings window
+IcarusMinimapBridge/settings.txt
 # Map images are extracted game assets; never commit them
 IcarusMinimapBridge/viewer/maps/*.jpg
 IcarusMinimapBridge/viewer/maps/*.png

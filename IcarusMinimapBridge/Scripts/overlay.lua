@@ -15,9 +15,6 @@ local FRAME_FRAC  = 0.02   -- frame thickness, fraction of the map size
 local MARKER_FRAC = 0.10   -- player marker size, fraction of the map size
 local LABEL_FRAC  = 0.032  -- name label text size, fraction of the map size
 
-local ZOOMS_M = { 300, 600, 1200 }  -- metres shown across the map; F7 cycles
-local zoomIndex = 2
-
 local PLAYER_ICON = "/Game/Assets/2DArt/UI/Icons/Icon_PlayerP.Icon_PlayerP"
 local WAYPOINT_ICON = "/Game/Assets/2DArt/UI/Icons/MapIcons/Icon_Map_Waypoint.Icon_Map_Waypoint"
 -- The game's player icon is drawn rotated by the facing; this offset makes it
@@ -291,11 +288,6 @@ local function viewportSize(c, pc)
     return px.X / scale, px.Y / scale -- in widget (DPI-scaled) units
 end
 
-function Overlay.cycleZoom()
-    zoomIndex = zoomIndex % #ZOOMS_M + 1
-    Overlay.log("minimap zoom: " .. ZOOMS_M[zoomIndex] .. " m across")
-end
-
 -- Colours each marker with that player's in-game identity colour (set only on change).
 local function tint(img, holder, field, color)
     if not color or not color[1] then return end
@@ -413,10 +405,10 @@ function Overlay.update(info)
         ui.viewLeft, ui.viewTop = left + frame, top + frame
     end
     setVisible(ui, true)
-    publishView(string.format("1;%d;%d;%d;%d", ui.viewLeft, ui.viewTop, size, ZOOMS_M[zoomIndex]))
+    publishView(string.format("1;%d;%d;%d;%d", ui.viewLeft, ui.viewTop, size, info.zoom))
 
     -- World units (cm) to widget units. North-up: +X right, +Y down, as in the game map.
-    local k = size / (ZOOMS_M[zoomIndex] * 100)
+    local k = size / (info.zoom * 100)
     local half = size / 2
     for _, t in ipairs(ui.tiles) do
         local sx = (t.wx - info.x) * k + half
