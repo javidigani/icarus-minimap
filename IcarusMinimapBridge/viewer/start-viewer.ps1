@@ -1,10 +1,11 @@
 # Tiny local web server for the Icarus minimap viewer.
-# Serves index.html, ../position.json (written by the UE4SS mod) and maps\*.
+# Serves index.html, maps\*, and ../position.json and ../fog.png (written by the UE4SS mod).
 # Listens on localhost only. Close this window to stop it.
 $ErrorActionPreference = 'Stop'
 $port = 8765
 $viewerDir = $PSScriptRoot
 $positionFile = Join-Path (Split-Path $viewerDir -Parent) 'position.json'
+$fogFile = Join-Path (Split-Path $viewerDir -Parent) 'fog.png'
 $mapsDir = Join-Path $viewerDir 'maps'
 
 $listener = New-Object System.Net.HttpListener
@@ -43,6 +44,8 @@ while ($listener.IsListening) {
             } else {
                 Send $ctx 404 ([Text.Encoding]::UTF8.GetBytes('{"error":"no position yet"}')) $types['.json']
             }
+        } elseif ($path -eq '/fog.png' -and (Test-Path $fogFile)) {
+            Send $ctx 200 ([IO.File]::ReadAllBytes($fogFile)) $types['.png']
         } elseif ($path -match '^/maps/([A-Za-z0-9_\-]+\.(png|jpg|jpeg|webp))$') {
             $file = Join-Path $mapsDir $Matches[1]
             if (Test-Path $file) {

@@ -7,10 +7,11 @@ A minimap mod for the Steam game **Icarus** that shows your position, teammates,
 - Marks nearby drills, generators, pumps and beacons with small icons (optional).
 - Shows how far away your waypoint and teammates are, on the game's own compass bar (optional).
 - Has a settings window with checkboxes (F8). Your choices are remembered between games.
+- Respects the game's fog of war: places you haven't explored stay dark.
 - Hides itself while a game menu is open.
 - Optional browser viewer for a second screen.
 
-It only reads game state. It does not change any game file or save data.
+It only reads game state. It does not change any game file or save data. It writes three files of its own, `settings.txt`, `fog.png` and `position.json`, in the mod's folder.
 
 ## Install with an AI agent
 
@@ -82,6 +83,12 @@ F8 closes the window. Esc closes it too, but may also open the game's own menu. 
 
 If you used the separate `IcarusCompassDistances` mod before, remove it. This mod now does the same, and with both you get every distance twice.
 
+### Fog of war
+
+The minimap clears around the places you have explored, with a soft edge modelled on the game's own map, and updates as you explore.
+Buildings and machines in unexplored places are hidden too. Players, your tames and waypoints always show.
+If the mod can't read what you have explored, the terrain stays dark. The browser viewer has the same fog.
+
 ## Uninstall
 
 Delete the `IcarusMinimapBridge` folder. To remove UE4SS entirely, delete `dwmapi.dll` and the `ue4ss` folder from `Win64`.
@@ -102,6 +109,7 @@ Look in `...\Win64\ue4ss\UE4SS.log` for lines starting with `[IcarusMinimapBridg
 | `Scripts/compass.lua`, `Scripts/compass_labels.lua` | Distances on the compass |
 | `Scripts/settings.lua`, `Scripts/window.lua` | Saved options and the settings window |
 | `Scripts/fonts.lua` | Finds the game's own fonts for the settings window |
+| `Scripts/fog.lua`, `Scripts/png.lua` | Reads what you have explored and draws the fog of war as an image |
 | `Scripts/identity.lua` | Player and tame names and colours |
 | `viewer/` | Optional browser viewer |
 
@@ -115,7 +123,8 @@ Icarus can lag on its own, so this mod is built to stay out of the way:
 - **No full-object scans during play.** Scanning every object in the game is what usually causes hitches in UE4SS mods. This mod does one scan per map load to find existing buildings and tames. After that the game tells it when new ones appear, and it looks them up by name.
 - **Building outlines are cached.** They are only recalculated when floors are placed or removed (after building pauses for 2 seconds) or when you move 200 m. Never per frame.
 - **Infrastructure is read every 2 seconds.** Positions and on/off states of nearby machines are re-read on that timer, not per frame. Machines of the same kind that would overlap share one icon, and an icon fades when everything it stands for is stopped.
-- **Light per-frame work.** Each frame it reads your position and moves a few widgets. The map uses the game's own textures, which are already loaded, so no images are read from disk.
+- **The fog is drawn in small steps.** Reading and drawing it takes a few milliseconds at a time, ten times a second. The image is redrawn only when you have explored something new, and at most every 5 seconds.
+- **Light per-frame work.** Each frame it reads your position and moves a few widgets. The map uses the game's own textures, which are already loaded, so the only image read from disk is the fog, when it has changed.
 - **Read-only.** It never changes game state or save data.
 - **Optional extras can be turned off.** Turn the minimap, the infrastructure icons or the compass distances off in the settings window (F8). If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
 
