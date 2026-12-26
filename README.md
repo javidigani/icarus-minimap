@@ -4,8 +4,10 @@ A minimap mod for the Steam game **Icarus** that shows your position, teammates,
 
 - Draws a small minimap in the top-left corner of the screen, using the game's own map textures (no images shipped).
 - Shows your facing, teammates, your tames and nearby buildings.
-- Marks nearby drills, generators, pumps and beacons with small icons (optional, F5 turns them on or off).
-- Hides itself while a menu is open.
+- Marks nearby drills, generators, pumps and beacons with small icons (optional).
+- Shows how far away your waypoint and teammates are, on the game's own compass bar (optional).
+- Has a settings window with checkboxes (F8). Your choices are remembered between games.
+- Hides itself while a game menu is open.
 - Optional browser viewer for a second screen.
 
 It only reads game state. It does not change any game file or save data.
@@ -60,9 +62,25 @@ web server and opens http://localhost:8765/. For terrain in the viewer, put full
 
 | Key | Action |
 | --- | --- |
-| F8 | Cycle: map on, player names, animal names too, map off |
+| F8 | Open or close the settings window |
 | F7 | Cycle zoom (300 m, 600 m, 1200 m) |
-| F5 | Infrastructure icons on or off |
+
+In the settings window, click a row or press its number:
+
+| Number | Option | At first |
+| --- | --- | --- |
+| 1 | Minimap | on |
+| 2 | Player names on the minimap | off |
+| 3 | Animal names on the minimap | off |
+| 4 | Drills, generators, pumps and beacons | on |
+| 5 | Minimap width: 300 m, 600 m or 1200 m | 600 m |
+| 6 | Distances on the compass | on |
+
+While the minimap is off, options 2 to 5 stay visible but are disabled. They keep your choices. The compass distances work without the minimap.
+
+F8 closes the window. Esc closes it too, but may also open the game's own menu. Your choices are kept in `settings.txt` in the `IcarusMinimapBridge` folder. Delete that file to go back to the defaults.
+
+If you used the separate `IcarusCompassDistances` mod before, remove it. This mod now does the same, and with both you get every distance twice.
 
 ## Uninstall
 
@@ -81,6 +99,9 @@ Look in `...\Win64\ue4ss\UE4SS.log` for lines starting with `[IcarusMinimapBridg
 | `Scripts/mapdata.lua` | Map bounds and texture paths per map |
 | `Scripts/tracker.lua`, `Scripts/buildings.lua` | Building outlines |
 | `Scripts/infrastructure.lua` | Drill, generator, pump and beacon icons |
+| `Scripts/compass.lua`, `Scripts/compass_labels.lua` | Distances on the compass |
+| `Scripts/settings.lua`, `Scripts/window.lua` | Saved options and the settings window |
+| `Scripts/fonts.lua` | Finds the game's own fonts for the settings window |
 | `Scripts/identity.lua` | Player and tame names and colours |
 | `viewer/` | Optional browser viewer |
 
@@ -96,7 +117,7 @@ Icarus can lag on its own, so this mod is built to stay out of the way:
 - **Infrastructure is read every 2 seconds.** Positions and on/off states of nearby machines are re-read on that timer, not per frame. Machines of the same kind that would overlap share one icon, and an icon fades when everything it stands for is stopped.
 - **Light per-frame work.** Each frame it reads your position and moves a few widgets. The map uses the game's own textures, which are already loaded, so no images are read from disk.
 - **Read-only.** It never changes game state or save data.
-- **Optional extras can be turned off.** F8 turns the map off and F5 turns the infrastructure icons off. To start with those icons off, set `SHOW_INFRASTRUCTURE = false` in `Scripts/main.lua`. If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
+- **Optional extras can be turned off.** Turn the minimap, the infrastructure icons or the compass distances off in the settings window (F8). If you don't use the browser viewer, set `WRITE_VIEWER_FILE = false` in `Scripts/main.lua` to stop the small file it writes 5 times a second.
 
 ## License
 

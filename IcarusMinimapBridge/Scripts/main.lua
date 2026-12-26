@@ -1,19 +1,19 @@
 -- IcarusMinimapBridge
 -- * Draws a minimap in the top-left corner of the game screen (overlay.lua).
 -- * Also writes your position to position.json for the optional browser viewer.
--- It only reads game state. It changes nothing in the game.
--- F8 cycles: map on -> player names -> animal names too -> map off. F7 cycles the zoom.
--- F5 turns the infrastructure icons (drills, generators, pumps, beacons) on and off.
+-- * Shows distances on the game's compass (compass.lua).
+-- It only reads game state. It changes nothing in the game world.
+-- F8 opens the settings window (window.lua). F7 cycles the zoom.
 
 -- Set to false to stop writing position.json (only the browser viewer needs it).
 local WRITE_VIEWER_FILE = true
 local VIEWER_INTERVAL_MS = 200
 
--- Set to false to start with the infrastructure icons off (F5 still turns them on).
-local SHOW_INFRASTRUCTURE = true
-
 local Overlay = require("overlay")
 local Identity = require("identity")
+local Settings = require("settings")
+local Window = require("window")
+local Compass = require("compass")
 
 local function modDir()
     local src = debug.getinfo(1, "S").source:gsub("^@", "")
@@ -22,15 +22,17 @@ end
 
 local OUT = modDir() .. "\\position.json"
 local TMP = OUT .. ".tmp"
--- F8 view modes: 0 off, 1 map, 2 map + player names, 3 map + player and animal names.
-local mode = 1
-local MODE_TEXT = { [0] = "OFF", "ON", "ON, player names", "ON, player and animal names" }
 local seq = 0
 local lastError = nil
 
 local function log(msg) print("[IcarusMinimapBridge] " .. msg .. "\n") end
 Overlay.log = log
 Identity.log = log
+Settings.log = log
+Window.log = log
+require("fonts").log = log
+Compass.log = log
+Settings.load(modDir() .. "\\settings.txt")
 
 local function esc(s)
     return (tostring(s):gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end))
@@ -92,7 +94,6 @@ local Infra = require("infrastructure")
 Tracker.log = log
 Buildings.log = log
 Infra.log = log
-Infra.enabled = SHOW_INFRASTRUCTURE
 Tracker.add("tames", "/Script/Icarus.IcarusMountCharacter", "IcarusMountCharacter")
 -- The achievement (accolade) popup, so the minimap can step aside while it shows.
 local POPUP_CLASS = "UMG_AccoladePopup_C"
@@ -193,15 +194,20 @@ local function gather()
     local pc = localController()
     if not valid(pc) then return nil end
     local world = pc:GetWorld()
-    local info = { pc = pc, enabled = mode > 0, playerNames = mode >= 2, tameNames = mode >= 3 }
+    local info = {
+        pc = pc, enabled = Settings.get("minimap"), zoom = Settings.get("zoom"),
+        playerNames = Settings.get("playerNames"), tameNames = Settings.get("animalNames"),
+    }
+    Infra.enabled = Settings.get("infrastructure")
     info.world = valid(world) and world:GetAddress() or nil
     info.map = valid(world) and world:GetFName():ToString() or "unknown"
     local pawn = pc.Pawn
     if not valid(pawn) then info.noPawn = true; return info end
 
-    -- Menus, inventory and other windows show the mouse cursor.
+    -- Menus, inventory and other windows show the mouse cursor. The settings window does
+    -- too, but the map stays up behind it so you see what each option does.
     local okM, cursor = pcall(function() return pc.bShowMouseCursor end)
-    info.menuOpen = okM and cursor == true
+    info.menuOpen = okM and cursor == true and not Window.isOpen()
 
     local loc = pawn:K2_GetActorLocation()
     local rot = pc:GetControlRotation()
@@ -315,7 +321,11 @@ end
 local function overlayTick()
     local ok, info = pcall(gather)
     if not ok then return reportError("gather failed", info) end
-    local ok2, err = pcall(Overlay.update, info)
+    local pc = info and info.pc
+    local ok2, err = pcall(Window.update, pc, info and info.world, info ~= nil and not info.noPawn)
+    if not ok2 then reportError("settings window failed", err) end
+    Compass.update(pc, Settings.get("compass"))
+    ok2, err = pcall(Overlay.update, info)
     if not ok2 then reportError("overlay failed", err) end
 end
 if EngineTickAvailable then
@@ -335,15 +345,16 @@ if WRITE_VIEWER_FILE then
     end)
 end
 
-RegisterKeyBind(Key.F8, function()
-    mode = (mode + 1) % 4
-    log("minimap " .. MODE_TEXT[mode])
-end)
-
+RegisterKeyBind(Key.F8, Window.requestToggle)
 RegisterKeyBind(Key.F7, function()
-    ExecuteInGameThread(function() Overlay.cycleZoom() end)
+    ExecuteInGameThread(function() if Settings.get("minimap") then Settings.nextZoom() end end)
 end)
 
-RegisterKeyBind(Key.F5, Infra.toggle)
+-- These only do something while the settings window is open.
+RegisterKeyBind(Key.ESCAPE, Window.requestClose)
+local NUMBER_KEYS = { Key.ONE, Key.TWO, Key.THREE, Key.FOUR, Key.FIVE, Key.SIX }
+for n = 1, Window.KEY_COUNT do
+    RegisterKeyBind(NUMBER_KEYS[n], function() Window.requestNumber(n) end)
+end
 
 log("loaded (overlay + viewer file at " .. OUT .. ")")

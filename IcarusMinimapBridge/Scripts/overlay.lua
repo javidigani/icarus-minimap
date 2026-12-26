@@ -15,9 +15,6 @@ local FRAME_FRAC  = 0.02   -- frame thickness, fraction of the map size
 local MARKER_FRAC = 0.10   -- player marker size, fraction of the map size
 local LABEL_FRAC  = 0.032  -- name label text size, fraction of the map size
 
-local ZOOMS_M = { 300, 600, 1200 }  -- metres shown across the map; F7 cycles
-local zoomIndex = 2
-
 local PLAYER_ICON = "/Game/Assets/2DArt/UI/Icons/Icon_PlayerP.Icon_PlayerP"
 local WAYPOINT_ICON = "/Game/Assets/2DArt/UI/Icons/MapIcons/Icon_Map_Waypoint.Icon_Map_Waypoint"
 -- The game's player icon is drawn rotated by the facing; this offset makes it
@@ -291,11 +288,6 @@ local function viewportSize(c, pc)
     return px.X / scale, px.Y / scale -- in widget (DPI-scaled) units
 end
 
-function Overlay.cycleZoom()
-    zoomIndex = zoomIndex % #ZOOMS_M + 1
-    Overlay.log("minimap zoom: " .. ZOOMS_M[zoomIndex] .. " m across")
-end
-
 -- Colours each marker with that player's in-game identity colour (set only on change).
 local function tint(img, holder, field, color)
     if not color or not color[1] then return end
@@ -354,12 +346,24 @@ local function setVisible(u, show)
     end
 end
 
+-- Publishes where the map is on screen, so other mods can draw on top of it if they
+-- want to. "visible;left;top;size;metres": widget units, and metres shown across.
+-- This mod doesn't read it back and doesn't depend on any mod that does.
+local publishedView = nil
+local function publishView(view)
+    if view == publishedView then return end
+    publishedView = view
+    pcall(function() ModRef:SetSharedVariable("IcarusMinimap.view", view) end)
+end
+local HIDDEN_VIEW = "0;0;0;0;0"
+
 function Overlay.update(info)
     -- No local controller means the world is loading or being torn down, and a new
     -- world frees the old widgets. Forget them without touching them (touching a
     -- freed object crashes the game) and build fresh ones in the next world.
     if not info or (ui and ui.world ~= info.world) then
         ui, uiMap = nil, nil
+        publishView(HIDDEN_VIEW)
         if not info then return end
     end
     if ui and (not valid(ui.widget) or not ui.widget:IsInViewport()) then ui, uiMap = nil, nil end
@@ -367,6 +371,7 @@ function Overlay.update(info)
     local m = MapData[info.map]
     local show = info.enabled and not info.popup and not info.noPawn and not info.menuOpen and m ~= nil and info.x ~= nil
     if not show then
+        publishView(HIDDEN_VIEW)
         if ui then setVisible(ui, false) end
         if m == nil then warnOnce("map" .. tostring(info.map), "no map data for " .. tostring(info.map)) end
         return
@@ -397,11 +402,13 @@ function Overlay.update(info)
         local ms = math.floor(size * MARKER_FRAC)
         place(ui.markerSlot, (size - ms) / 2, (size - ms) / 2, ms, ms)
         ui.markerSize = ms
+        ui.viewLeft, ui.viewTop = left + frame, top + frame
     end
     setVisible(ui, true)
+    publishView(string.format("1;%d;%d;%d;%d", ui.viewLeft, ui.viewTop, size, info.zoom))
 
     -- World units (cm) to widget units. North-up: +X right, +Y down, as in the game map.
-    local k = size / (ZOOMS_M[zoomIndex] * 100)
+    local k = size / (info.zoom * 100)
     local half = size / 2
     for _, t in ipairs(ui.tiles) do
         local sx = (t.wx - info.x) * k + half
