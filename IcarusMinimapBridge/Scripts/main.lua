@@ -346,7 +346,9 @@ if WRITE_VIEWER_FILE then
 end
 
 RegisterKeyBind(Key.F8, Window.requestToggle)
-RegisterKeyBind(Key.F7, function() ExecuteInGameThread(Settings.nextZoom) end)
+RegisterKeyBind(Key.F7, function()
+    ExecuteInGameThread(function() if Settings.get("minimap") then Settings.nextZoom() end end)
+end)
 
 -- These only do something while the settings window is open.
 RegisterKeyBind(Key.ESCAPE, Window.requestClose)

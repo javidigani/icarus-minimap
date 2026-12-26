@@ -9,14 +9,18 @@ local Identity = require("identity")
 
 local Window = { log = function(_) end }
 
+-- needsMap: part of the minimap, so it is disabled while the minimap is off.
 local ROWS = {
     { key = "minimap",        text = "Minimap" },
-    { key = "playerNames",    text = "Player names on the minimap" },
-    { key = "animalNames",    text = "Animal names on the minimap" },
-    { key = "infrastructure", text = "Drills, generators, pumps and beacons" },
+    { key = "playerNames",    text = "Player names on the minimap",           needsMap = true },
+    { key = "animalNames",    text = "Animal names on the minimap",           needsMap = true },
+    { key = "infrastructure", text = "Drills, generators, pumps and beacons", needsMap = true },
+    { key = "zoom",           text = "Minimap width",                         needsMap = true },
     { key = "compass",        text = "Distances on the compass" },
 }
-Window.KEY_COUNT = #ROWS + 1   -- number keys in use; the last one changes the zoom
+Window.KEY_COUNT = #ROWS   -- number keys in use, one per row
+
+local function enabled(row) return not row.needsMap or Settings.get("minimap") end
 
 local FONT_SIZE, TITLE_SIZE, SMALL_SIZE = 14, 16, 11
 local BOX_SIZE = 20             -- the square of a checkbox, in widget units
@@ -31,7 +35,7 @@ end
 -- The amber, near-black and cream of the game's own panels.
 local AMBER, INK = color(252, 184, 38), color(20, 18, 14)
 local BACK, ROW, ROW_HOVER = color(20, 20, 20, 0.94), color(48, 48, 46), color(74, 74, 68)
-local CREAM, MUTED = color(222, 224, 190), color(150, 150, 130)
+local CREAM, MUTED, DISABLED = color(222, 224, 190), color(150, 150, 130), color(92, 92, 84)
 
 local VIS_VISIBLE, VIS_HIDDEN, VIS_HIT_TEST_INVISIBLE = 0, 2, 3
 local CENTER = 2                -- EVerticalAlignment and EHorizontalAlignment
@@ -120,24 +124,33 @@ local function checkbox(tree, str, keyHint)
     local line = construct("HorizontalBox", tree)
     addTo(line, square)
     addTo(line, text, pad(12, 0, 24, 0), true)
-    if keyHint then addTo(line, label(tree, keyHint, "body", FONT_SIZE, MUTED)) end
+    local hints = {}   -- text next to the checkbox that is dimmed along with it
+    if keyHint then
+        hints[1] = { tb = label(tree, keyHint, "body", FONT_SIZE, MUTED), color = MUTED }
+        addTo(line, hints[1].tb)
+    end
     local row = block(tree, ROW, pad(12, 7, 14, 7), line)
 
     local cb = construct("CheckBox", tree)
     cb.IsFocusable = false   -- keeps the keyboard focus on the window
     clearStyle(cb)
     cb:AddChild(row)
-    return { cb = cb, mark = mark, text = text, row = row }
+    return { cb = cb, mark = mark, text = text, row = row, hints = hints }
 end
 
--- Shows the state of a checkbox: the mark, the text colour and the mouse being over it.
+-- Shows the state of a checkbox: the mark, the colours and the mouse being over it. A
+-- disabled one keeps its mark, because the choice comes back with the minimap.
 local function paint(b)
-    if b.painted ~= b.shown then
-        b.painted = b.shown
+    local on = enabled(b.option)
+    if b.painted ~= b.shown or b.enabled ~= on then
+        b.painted, b.enabled = b.shown, on
+        b.cb:SetIsEnabled(on)
         b.mark:SetVisibility(b.shown and VIS_HIT_TEST_INVISIBLE or VIS_HIDDEN)
-        setColor(b.text, b.shown and CREAM or MUTED)
+        b.mark:SetColorAndOpacity(on and AMBER or DISABLED)
+        setColor(b.text, not on and DISABLED or b.shown and CREAM or MUTED)
+        for _, h in ipairs(b.hints) do setColor(h.tb, on and h.color or DISABLED) end
     end
-    local hovered = b.cb:IsHovered()
+    local hovered = on and b.cb:IsHovered()
     if b.hovered ~= hovered then
         b.hovered = hovered
         b.row:SetBrushColor(hovered and ROW_HOVER or ROW)
@@ -155,33 +168,43 @@ local function build(pc)
     tree.RootWidget = root
 
     local u = { widget = widget, boxes = {} }
-    local function addBox(b, wanted, click)
-        b.wanted, b.click, b.shown = wanted, click, wanted()
+    local function addBox(b, option, wanted, click)
+        b.option, b.wanted, b.click, b.shown = option, wanted, click, wanted()
         b.cb:SetIsChecked(b.shown)
         paint(b)
         u.boxes[#u.boxes + 1] = b
         return b.cb
     end
 
-    local list = construct("VerticalBox", tree)
-    for i, row in ipairs(ROWS) do
-        local key = row.key
-        local cb = addBox(checkbox(tree, row.text, tostring(i)),
-            function() return Settings.get(key) end, function() Settings.toggle(key) end)
-        list:AddChildToVerticalBox(cb):SetPadding(pad(0, 0, 0, 5))
+    local function zoomRow(row, number)
+        local line = construct("HorizontalBox", tree)
+        local name = label(tree, row.text, "body", FONT_SIZE, CREAM)
+        local hint = label(tree, number, "body", FONT_SIZE, MUTED)
+        addTo(line, name, pad(12, 0, 16, 0), true)
+        for i, z in ipairs(Settings.ZOOMS) do
+            local b = checkbox(tree, z .. " m")
+            if i == 1 then b.hints = { { tb = name, color = CREAM }, { tb = hint, color = MUTED } } end
+            addTo(line, addBox(b, row, function() return Settings.get("zoom") == z end,
+                function() Settings.set("zoom", z) end), pad(5, 0, 0, 0))
+        end
+        addTo(line, hint, pad(14, 0, 14, 0))
+        return line
     end
 
-    local zooms = construct("HorizontalBox", tree)
-    addTo(zooms, label(tree, "Minimap width", "body", FONT_SIZE, CREAM), pad(12, 0, 16, 0), true)
-    for _, z in ipairs(Settings.ZOOMS) do
-        local cb = addBox(checkbox(tree, z .. " m"),
-            function() return Settings.get("zoom") == z end, function() Settings.set("zoom", z) end)
-        addTo(zooms, cb, pad(5, 0, 0, 0))
+    local list = construct("VerticalBox", tree)
+    for i, row in ipairs(ROWS) do
+        local key, line = row.key, nil
+        if key == "zoom" then
+            line = zoomRow(row, tostring(i))
+        else
+            line = addBox(checkbox(tree, row.text, tostring(i)), row,
+                function() return Settings.get(key) end, function() Settings.toggle(key) end)
+        end
+        list:AddChildToVerticalBox(line):SetPadding(pad(0, 0, 0, 5))
     end
-    addTo(zooms, label(tree, tostring(Window.KEY_COUNT), "body", FONT_SIZE, MUTED), pad(14, 0, 14, 0))
-    list:AddChildToVerticalBox(zooms)
+
     local hint = "Click a row or press its number."
-    list:AddChildToVerticalBox(label(tree, hint, "body", SMALL_SIZE, MUTED)):SetPadding(pad(12, 12, 0, 0))
+    list:AddChildToVerticalBox(label(tree, hint, "body", SMALL_SIZE, MUTED)):SetPadding(pad(12, 7, 0, 0))
 
     local title = construct("HorizontalBox", tree)
     addTo(title, label(tree, "MINIMAP SETTINGS", "title", TITLE_SIZE, INK), pad(0, 0, 40, 0), true)
@@ -239,14 +262,17 @@ end
 local function applyInput()
     if not ui.widget:IsInViewport() then error("the game removed it") end
     for _, n in ipairs(pressedNumbers) do
-        if ROWS[n] then Settings.toggle(ROWS[n].key) elseif n == Window.KEY_COUNT then Settings.nextZoom() end
+        local row = ROWS[n]
+        if row and enabled(row) then
+            if row.key == "zoom" then Settings.nextZoom() else Settings.toggle(row.key) end
+        end
     end
     for _, b in ipairs(ui.boxes) do
         local now = b.cb:IsChecked()
         if now ~= b.shown then
             b.shown = now
             if not ui.clicked then ui.clicked = true; Window.log("mouse click received") end
-            b.click()
+            if enabled(b.option) then b.click() end
         end
     end
     -- Show the result of clicks and keys. A click on the current zoom checks it again.
