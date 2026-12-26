@@ -15,7 +15,7 @@ local ICON_FRAC = 0.065       -- icon size, fraction of the map size
 local MIN_ICON = 9            -- smallest icon, in widget units
 local MERGE = 0.9             -- merge same-kind icons closer than this many icon widths
 local STOPPED_ALPHA = 0.4
-local Z_ORDER = 2             -- above building outlines, below players and labels
+local Z_ORDER = 2             -- above building outlines, below the fog, players and labels
 
 local ICONS = "/Game/Assets/2DArt/UI/Icons/"
 local function icon(name) return ICONS .. name .. "." .. name end

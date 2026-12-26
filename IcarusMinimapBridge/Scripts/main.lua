@@ -14,6 +14,8 @@ local Identity = require("identity")
 local Settings = require("settings")
 local Window = require("window")
 local Compass = require("compass")
+local Fog = require("fog")
+local MapData = require("mapdata")
 
 local function modDir()
     local src = debug.getinfo(1, "S").source:gsub("^@", "")
@@ -33,6 +35,8 @@ Window.log = log
 require("fonts").log = log
 Compass.log = log
 Settings.load(modDir() .. "\\settings.txt")
+Fog.log = log
+Fog.file = modDir() .. "\\fog.png"
 
 local function esc(s)
     return (tostring(s):gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end))
@@ -295,9 +299,9 @@ local function toJson(info)
     for _, t in ipairs(info.tames or {}) do
         tl[#tl + 1] = string.format('{"name":"%s","x":%s,"y":%s,"z":%s}', esc(t.name), f1(t.x), f1(t.y), f1(t.z))
     end
-    return string.format('{"seq":%d,"time":%d,"map":"%s","x":%s,"y":%s,"z":%s,"yaw":%s,"color":"%s","others":[%s],"tames":[%s]}',
+    return string.format('{"seq":%d,"time":%d,"map":"%s","x":%s,"y":%s,"z":%s,"yaw":%s,"color":"%s","fog":%d,"others":[%s],"tames":[%s]}',
         seq, os.time(), esc(info.map),
-        f1(info.x), f1(info.y), f1(info.z), f1(info.yaw), hex(info.color), table.concat(others, ","), table.concat(tl, ","))
+        f1(info.x), f1(info.y), f1(info.z), f1(info.yaw), hex(info.color), Fog.image(info.world) or 0, table.concat(others, ","), table.concat(tl, ","))
 end
 
 local function write(json)
@@ -325,6 +329,10 @@ local function overlayTick()
     local ok2, err = pcall(Window.update, pc, info and info.world, info ~= nil and not info.noPawn)
     if not ok2 then reportError("settings window failed", err) end
     Compass.update(pc, Settings.get("compass"))
+    if not info or info.enabled then
+        ok2, err = pcall(Fog.update, info and info.world, info and MapData[info.map])
+        if not ok2 then reportError("fog failed", err) end
+    end
     ok2, err = pcall(Overlay.update, info)
     if not ok2 then reportError("overlay failed", err) end
 end

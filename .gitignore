@@ -1,6 +1,8 @@
 # Runtime output written by the mod (contains player and pet names)
 IcarusMinimapBridge/position.json
 IcarusMinimapBridge/position.json.tmp
+# The fog of war, drawn while you play
+IcarusMinimapBridge/fog.png
 # Your choices in the settings window
 IcarusMinimapBridge/settings.txt
 # Map images are extracted game assets; never commit them

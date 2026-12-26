@@ -1,0 +1,6 @@
+minimap=true
+playerNames=true
+animalNames=true
+infrastructure=true
+compass=false
+zoom=1200

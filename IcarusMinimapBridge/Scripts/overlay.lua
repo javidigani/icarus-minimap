@@ -25,6 +25,7 @@ local VIS_VISIBLE, VIS_COLLAPSED, VIS_HIT_TEST_INVISIBLE = 0, 1, 3
 
 local Identity = require("identity")
 local Infra = require("infrastructure")
+local Fog = require("fog")
 
 local function valid(o) return o ~= nil and o.IsValid ~= nil and o:IsValid() end
 
@@ -130,6 +131,7 @@ local function buildTiles(c, u, mapName)
     u.others, u.tames, u.waypoints = {}, {}, {}
     u.zSet = nil
     Infra.reset(u)
+    if u.fog then pcall(function() u.fog.img:RemoveFromParent() end); u.fog = nil end
     if u.bld then
         for _, l in ipairs(u.bld.lines) do pcall(function() l.img:RemoveFromParent() end) end
         pcall(function() u.bld.layer:RemoveFromParent() end)
@@ -169,13 +171,45 @@ local function buildTiles(c, u, mapName)
     return true
 end
 
-local Z_BUILDINGS, Z_TAME, Z_WAYPOINT, Z_PLAYER, Z_LABEL, Z_ME = 1, 2, 3, 3, 4, 5
+-- The infrastructure icons are at 2. The fog covers them and the outlines, not the players.
+local Z_BUILDINGS, Z_FOG, Z_TAME, Z_WAYPOINT, Z_PLAYER, Z_LABEL, Z_ME = 1, 3, 4, 5, 5, 6, 7
+local FOG_COLOR = { R = 0.008, G = 0.009, B = 0.011, A = 1 }
 -- Building outlines: the bright green the game uses on its own map (Medevac icon).
 local OUTLINE_COLOR = { R = 0, G = 1, B = 0.133, A = 0.95 }   -- sRGB (0, 255, 102)
 local OUTLINE_FRAC = 0.004   -- line thickness, fraction of the map size
 local TAME_COLOR = { 235, 235, 235 }  -- white, so animals never look like a player
 
 local function zorder(slot, z) pcall(function() slot:SetZOrder(z) end) end
+
+-- The fog of war: one image over the whole map. It is a plain dark cover until the first fog
+-- image is ready, and if an image can't be loaded the cover or the last fog stays.
+local function updateFog(c, u, m, info, k, half)
+    local f = u.fog
+    if not f then
+        local img, slot = addImage(c, u.tree, u.panel, "Fog")
+        img:SetColorAndOpacity(FOG_COLOR)
+        img:SetVisibility(VIS_HIT_TEST_INVISIBLE)
+        zorder(slot, Z_FOG)
+        f = { img = img, slot = slot }
+        u.fog = f
+    end
+    place(f.slot, (m.minX - info.x) * k + half, (m.minY - info.y) * k + half,
+        (m.maxX - m.minX) * k, (m.maxY - m.minY) * k)
+
+    local id = Fog.image(info.world)
+    if not id or id == f.id then return end
+    f.id = id
+    local start = os.clock()
+    local ok, tex = pcall(function()
+        return StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
+            :ImportFileAsTexture2D(info.pc:GetWorld(), Fog.file)
+    end)
+    if not ok or not valid(tex) then
+        return warnOnce("fog", "fog: could not load " .. Fog.file .. ": " .. tostring(tex))
+    end
+    f.img:SetBrushFromTexture(tex, false)   -- the widget keeps the texture alive
+    warnOnce("fogShown", string.format("fog: shown, loaded in %.0f ms", (os.clock() - start) * 1000))
+end
 
 -- Small text label in the map panel, with a dark shadow so it reads on any terrain.
 local function makeLabel(c, u, o)
@@ -422,6 +456,8 @@ function Overlay.update(info)
             t.img:SetVisibility(VIS_COLLAPSED); t.shown = false
         end
     end
+
+    updateFog(c, ui, m, info, k, half)
 
     ui.marker:SetRenderTransformAngle((info.yaw or 0) + ICON_ANGLE_OFFSET)
     tint(ui.marker, ui, "me", info.color)

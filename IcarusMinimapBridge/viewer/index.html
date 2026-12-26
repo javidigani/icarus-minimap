@@ -37,7 +37,7 @@
   </select>
   <button id="flip">Mirror</button>
 </div>
-<div id="help">Drop a map image into viewer\maps\&lt;map&gt;.png to show terrain.<br>F8 in game cycles: map, player names, animal names, off.</div>
+<div id="help">Drop a map image into viewer\maps\&lt;map&gt;.png to show terrain.<br>F8 in game opens the minimap settings.</div>
 <script>
 function distM(o) { return Math.round(Math.hypot(o.x - pos.x, o.y - pos.y, (o.z || 0) - (pos.z || 0)) / 100); }
 // World bounds from the game's own D_WorldData table (Icarus 3.1.1, changelist 161784).
@@ -52,7 +52,7 @@ const S = Object.assign({ zoom: 0.01, rotate: false, orient: 0, flip: false, ful
 if (saved.v !== 2) { S.orient = 0; S.flip = false; S.v = 2; }
 const save = () => localStorage.setItem('icarusMinimap', JSON.stringify(S));
 
-let locked = null, pos = null, lastSeq = -1, lastSeqAt = 0, trail = [], mapImg = null, mapImgFor = null;
+let locked = null, pos = null, lastSeq = -1, lastSeqAt = 0, trail = [], mapImg = null, mapImgFor = null, fog = null, fogId = 0, fogAsked = 0;
 
 function resize() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
 addEventListener('resize', resize); resize();
@@ -69,20 +69,41 @@ function loadMapImage(name) {
   tryExt(['png', 'jpg', 'webp']);
 }
 
+// The fog of war, drawn by the mod as an image of the whole map whose alpha is the darkness.
+// Until it is there for this world, the terrain isn't drawn at all. If a new one fails to
+// load, the last one stays and it is tried again.
+function loadFog(id) {
+  if (!id) { fog = null; fogId = 0; return; }
+  if (id === fogId || performance.now() - fogAsked < 1000) return;
+  fogAsked = performance.now();
+  const img = new Image();
+  img.onload = () => {
+    if (!pos || pos.fog !== id) return;
+    const t = document.createElement('canvas'), g = t.getContext('2d');
+    t.width = img.width; t.height = img.height;
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#0e1116'; g.fillRect(0, 0, t.width, t.height);
+    fog = t; fogId = id;
+  };
+  img.src = `/fog.png?v=${id}`;
+}
+
 async function poll() {
   try {
     const r = await fetch('/position.json', { cache: 'no-store' });
     if (r.ok) {
       const p = await r.json();
       if (typeof p.seq === 'number' && p.seq !== lastSeq && p.hidden) {
-        lastSeq = p.seq; lastSeqAt = performance.now(); locked = p; pos = null; trail = [];
+        lastSeq = p.seq; lastSeqAt = performance.now(); locked = p; pos = null; trail = []; loadFog(0);
       } else if (typeof p.seq === 'number' && p.seq !== lastSeq) {
         locked = null;
         if (p.seq < lastSeq || (pos && p.map !== pos.map)) trail = [];
         lastSeq = p.seq; lastSeqAt = performance.now(); pos = p;
         const t = trail[trail.length - 1];
         if (!t || Math.hypot(t[0] - p.x, t[1] - p.y) > 500) { trail.push([p.x, p.y]); if (trail.length > 2000) trail.shift(); }
-        if (p.map !== mapImgFor) loadMapImage(p.map);
+        if (p.map !== mapImgFor) { loadMapImage(p.map); loadFog(0); }
+        loadFog(p.fog);
       }
     }
   } catch (e) { /* server or file not ready */ }
@@ -131,9 +152,10 @@ function draw() {
   const P = (x, y) => M.transformPoint({ x, y });
 
   if (w) {
-    if (mapImg) {
+    if (mapImg && fog) {
       ctx.save(); ctx.setTransform(M);
-      ctx.drawImage(mapImg, w.minX, w.minY, w.maxX - w.minX, w.maxY - w.minY); ctx.restore();
+      ctx.drawImage(mapImg, w.minX, w.minY, w.maxX - w.minX, w.maxY - w.minY);
+      ctx.drawImage(fog, w.minX, w.minY, w.maxX - w.minX, w.maxY - w.minY); ctx.restore();
     }
     // The in-game map grid: 504 m cells, letters along +X (A on the left),
     // numbers along +Y (1 at the top). Matches the map screen in Icarus.
