@@ -3,7 +3,7 @@
 A minimap mod for the Steam game **Icarus** that shows your position, teammates, tames and nearby buildings on screen while you play, built as a client-side [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) Lua mod.
 
 - Draws a small minimap in the top-left corner of the screen, using the game's own map textures (no images shipped).
-- Shows your facing, teammates, your tames and nearby buildings.
+- Shows your facing, teammates, your tames and nearby buildings, including the bridges, ramps and stairs you built.
 - Marks nearby drills, generators, pumps and beacons with small icons (optional).
 - Shows how far away your waypoint and teammates are, on the game's own compass bar (optional).
 - Has a settings window with checkboxes (F8). Your choices are remembered between games.
@@ -113,7 +113,7 @@ Icarus can lag on its own, so this mod is built to stay out of the way:
 
 - **Client-side only.** It runs on your PC and sends nothing to the server or other players. It can't add server lag or network traffic, and a dedicated server needs nothing installed.
 - **No full-object scans during play.** Scanning every object in the game is what usually causes hitches in UE4SS mods. This mod does one scan per map load to find existing buildings and tames. After that the game tells it when new ones appear, and it looks them up by name.
-- **Building outlines are cached.** They are only recalculated when floors are placed or removed (after building pauses for 2 seconds) or when you move 200 m. Never per frame.
+- **Building outlines are cached.** They are only recalculated when floors, ramps or stairs are placed or removed (after building pauses for 2 seconds) or when you move 200 m. Never per frame.
 - **Infrastructure is read every 2 seconds.** Positions and on/off states of nearby machines are re-read on that timer, not per frame. Machines of the same kind that would overlap share one icon, and an icon fades when everything it stands for is stopped.
 - **Light per-frame work.** Each frame it reads your position and moves a few widgets. The map uses the game's own textures, which are already loaded, so no images are read from disk.
 - **Read-only.** It never changes game state or save data.

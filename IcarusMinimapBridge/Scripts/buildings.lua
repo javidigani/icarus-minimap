@@ -1,6 +1,7 @@
--- Building outlines: the 2D footprint of every floor piece near you, merged into
--- one shape per building and turned into straight outline segments.
--- Rebuilt only when floors are added or removed, or when you travel far, never per
+-- Building outlines: the 2D footprint of every floor, ramp and stair piece near you, merged
+-- into one shape per building and turned into straight outline segments. That shows bridges
+-- and ramps you built out in the wild too.
+-- Rebuilt only when pieces are added or removed, or when you travel far, never per
 -- frame. Only plain numbers are kept between frames.
 
 local Tracker = require("tracker")
@@ -16,10 +17,16 @@ local MAX_LINES = 2000        -- keep the widget count sane on huge or rotated b
 
 local function valid(o) return o ~= nil and o.IsValid ~= nil and o:IsValid() end
 
-local function isFloor(cls)
-    return cls:find("^BP_Building_Floor") ~= nil and not cls:find("Ramp", 1, true)
+-- Pieces to outline, by the start of their class name. The game uses the same pieces for
+-- ramps and for sloped roofs, so a roof counts too; it merges with the floor under it.
+local OUTLINED = { "^BP_Building_Floor", "^BP_Building_Ramp", "^BP_Building_Stairs", "^BP_Building_CornerStair" }
+local function isOutlined(cls)
+    for _, start in ipairs(OUTLINED) do
+        if cls:find(start) then return true end
+    end
+    return false
 end
-Tracker.add("floors", "/Script/Icarus.BuildingBase", "BuildingBase", function(cls) return isFloor(cls) end)
+Tracker.add("pieces", "/Script/Icarus.BuildingBase", "BuildingBase", isOutlined)
 
 local current = { version = 0, segs = {}, ox = 0, oy = 0 }
 local builtFor = { world = nil, x = nil, y = nil, ver = -1 }
@@ -41,7 +48,7 @@ local function localHalfSizes(ex, ey, yaw)
     return math.max(25, a), math.max(25, b)
 end
 
-local function floorRect(obj)
+local function pieceRect(obj)
     local loc = obj:K2_GetActorLocation()
     local okR, rot = pcall(function() return obj:K2_GetActorRotation() end)
     local yaw = okR and rot.Yaw or 0
@@ -56,13 +63,13 @@ local function floorRect(obj)
     local a, b = localHalfSizes(ex, ey, yaw)
     if loggedSample < 3 then
         loggedSample = loggedSample + 1
-        Buildings.log(string.format("building: floor sample bounds %.0f x %.0f cm, yaw %.0f -> piece %.0f x %.0f cm",
+        Buildings.log(string.format("building: sample bounds %.0f x %.0f cm, yaw %.0f -> piece %.0f x %.0f cm",
             ex * 2, ey * 2, yaw, a * 2, b * 2))
     end
     return loc.X, loc.Y, yaw, a, b, ex, ey
 end
 
--- Marks every 1 m cell whose centre is inside the floor piece.
+-- Marks every 1 m cell whose centre is inside the piece.
 local function rasterize(cells, x, y, yaw, a, b, ex, ey)
     local r = math.rad(yaw)
     local cr, sr = math.cos(r), math.sin(r)
@@ -121,12 +128,12 @@ end
 local function rebuild(px, py)
     local t0 = os.clock()
     local cells, n = {}, 0
-    Tracker.each("floors", function(obj)
+    Tracker.each("pieces", function(obj)
         local okL, loc = pcall(function() return obj:K2_GetActorLocation() end)
         if not okL then return end
         local dx, dy = loc.X - px, loc.Y - py
         if dx * dx + dy * dy > RADIUS * RADIUS then return end
-        local ok, x, y, yaw, a, b, ex, ey = pcall(floorRect, obj)
+        local ok, x, y, yaw, a, b, ex, ey = pcall(pieceRect, obj)
         if ok then rasterize(cells, x, y, yaw, a, b, ex, ey); n = n + 1 end
     end)
     local segs = outline(cells)
@@ -135,7 +142,7 @@ local function rebuild(px, py)
         for n = #segs, MAX_LINES + 1, -1 do segs[n] = nil end
     end
     current = { version = current.version + 1, segs = segs, ox = px, oy = py }
-    Buildings.log(string.format("building outlines: %d floor pieces -> %d lines in %.0f ms",
+    Buildings.log(string.format("building outlines: %d pieces -> %d lines in %.0f ms",
         n, #segs, (os.clock() - t0) * 1000))
 end
 
@@ -143,18 +150,18 @@ end
 function Buildings.get(world, px, py)
     if world ~= seededWorld then
         seededWorld = world
-        Tracker.clear("floors")
-        local ok, err = pcall(Tracker.seed, "floors")
+        Tracker.clear("pieces")
+        local ok, err = pcall(Tracker.seed, "pieces")
         if not ok then Buildings.log("building: seed scan failed: " .. tostring(err)) end
         builtFor.world = nil
     end
-    local ver = Tracker.version("floors")
+    local ver = Tracker.version("pieces")
     local moved = builtFor.x == nil or math.abs(px - builtFor.x) > MOVE_REBUILD or math.abs(py - builtFor.y) > MOVE_REBUILD
-    local changed = ver ~= builtFor.ver and os.time() - Tracker.changedAt("floors") >= SETTLE_SECONDS
+    local changed = ver ~= builtFor.ver and os.time() - Tracker.changedAt("pieces") >= SETTLE_SECONDS
     if builtFor.world ~= world or moved or changed then
         builtFor = { world = world, x = px, y = py, ver = ver }
         rebuild(px, py)
-        builtFor.ver = Tracker.version("floors")  -- each() may have dropped deleted pieces
+        builtFor.ver = Tracker.version("pieces")  -- each() may have dropped deleted pieces
     end
     return current
 end
