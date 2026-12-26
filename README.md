@@ -1,6 +1,6 @@
 # Icarus Minimap
 
-A client-side minimap for the Steam game **Icarus**, built as a [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) Lua mod.
+A minimap mod for the Steam game **Icarus** that shows your position, teammates, tames and nearby buildings on screen while you play, built as a client-side [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) Lua mod.
 
 - Draws a small minimap in the top-left corner of the screen, using the game's own map textures (no images shipped).
 - Shows your facing, teammates, your tames and nearby buildings.
